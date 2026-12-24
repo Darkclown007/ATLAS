@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Runtime output and machine-specific settings
+logs/
+chats/
+config/settings.json
+
+# Secrets
+.env
+
+# PyCharm per-user state
+.idea/workspace.xml

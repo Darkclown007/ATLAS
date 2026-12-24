@@ -1,0 +1,44 @@
+{
+  "servers": [
+    {
+      "name": "system",
+      "description": "CPU, memory, disk, GPU and process information for this computer",
+      "module": "app.servers.system.server",
+      "enabled": true,
+      "trusted": true,
+      "keywords": ["computer", "laptop", "pc", "machine", "slow", "sluggish", "lag", "performance", "ram", "memory", "cpu", "processor", "gpu", "nvidia", "graphics", "temperature", "hot", "disk", "drive", "storage", "space", "process", "processes", "program", "programs", "usage"]
+    },
+    {
+      "name": "network",
+      "description": "Network interfaces, connectivity, DNS and traffic information",
+      "module": "app.servers.network.server",
+      "enabled": true,
+      "trusted": true,
+      "keywords": ["network", "internet", "online", "offline", "wifi", "ethernet", "ip", "dns", "ping", "latency", "port", "connection", "connections", "connected", "host", "hostname", "website", "gateway", "traffic", "bandwidth"]
+    },
+    {
+      "name": "coding",
+      "description": "Source code, tracebacks, tests, dependencies and Git repositories",
+      "module": "app.servers.coding.server",
+      "enabled": true,
+      "trusted": true,
+      "keywords": ["code", "python", "py", "project", "function", "class", "method", "bug", "error", "crash", "crashes", "crashing", "traceback", "exception", "syntax", "test", "tests", "dependency", "dependencies", "requirements", "git", "commit", "branch", "repository", "repo", "script", "run"]
+    },
+    {
+      "name": "files",
+      "description": "Finding, listing and reading local files",
+      "module": "app.servers.files.server",
+      "enabled": true,
+      "trusted": true,
+      "keywords": ["file", "files", "folder", "folders", "directory", "find", "search", "log", "logs", "read", "open", "list", "txt", "json", "csv", "size", "modified"]
+    },
+    {
+      "name": "documents",
+      "description": "Reading and summarising PDF, Word and text documents",
+      "module": "app.servers.documents.server",
+      "enabled": true,
+      "trusted": true,
+      "keywords": ["pdf", "document", "documents", "docx", "word", "report", "paper", "manual", "summarise", "summarize", "summary", "markdown", "readme", "page", "pages"]
+    }
+  ]
+}
