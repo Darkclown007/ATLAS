@@ -10,6 +10,7 @@ venv/
 # Runtime output and machine-specific settings
 logs/
 chats/
+/study/
 config/settings.json
 
 # Secrets

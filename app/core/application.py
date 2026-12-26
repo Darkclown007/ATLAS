@@ -6,6 +6,7 @@ Both the desktop interface and the terminal use this class, so they behave alike
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from app.ai.agent import Agent, ApprovalHandler, EventHandler
 from app.ai.llm_client import OllamaClient
@@ -23,11 +24,14 @@ class AtlasApplication:
         self,
         settings: Settings | None = None,
         servers: list[ServerConfig] | None = None,
+        extra_folder: Path | None = None,
     ) -> None:
+        """``extra_folder`` may be read by the servers besides the allowed folders."""
         self.settings = settings or load_settings()
         self.servers = servers if servers is not None else load_servers()
         self.manager = MCPManager(
-            self.settings.server_environment(), self.settings.tool_timeout_seconds
+            self.settings.server_environment(extra_folder),
+            self.settings.tool_timeout_seconds,
         )
         self.llm = OllamaClient(self.settings)
         self.agent = Agent(

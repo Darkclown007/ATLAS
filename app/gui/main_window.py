@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import json
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QCloseEvent, QIcon
@@ -15,16 +16,18 @@ from PySide6.QtWidgets import (
 
 from app.core.chat_store import Chat, ChatStore
 from app.core.config import (
-    CONFIG_DIR, PROJECT_ROOT, ConfigError, ServerConfig, Settings, load_servers,
-    load_settings, save_servers, save_settings
+    CONFIG_DIR, PROJECT_ROOT, STUDY_DIR, ConfigError, ServerConfig, Settings,
+    load_servers, load_settings, save_servers, save_settings
 )
 from app.gui.backend import ApprovalRequest, Backend
 from app.gui.chat import ChatPage
 from app.gui.chat_list import ChatList
+from app.gui.checkup_page import CheckupPage
 from app.gui.dashboard import DashboardPage
 from app.gui.history_page import HistoryPage
 from app.gui.servers_page import ServersPage
 from app.gui.settings_page import SettingsPage
+from app.gui.study_page import StudyPage
 from app.gui.theme import apply_theme
 
 
@@ -39,6 +42,7 @@ class MainWindow(QMainWindow):
         settings: Settings,
         servers: list[ServerConfig],
         store: ChatStore | None = None,
+        study_folder: Path = STUDY_DIR,
     ) -> None:
         super().__init__()
         self._store = store or ChatStore()
@@ -49,9 +53,11 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("ATLAS")
         self.resize(1080, 720)
 
-        self.backend = Backend()
+        self.backend = Backend(study_folder)
         self.chat = ChatPage()
         self.dashboard = DashboardPage()
+        self.checkup = CheckupPage()
+        self.study = StudyPage()
         self.servers_page = ServersPage()
         self.history = HistoryPage()
         self.settings_page = SettingsPage(settings)
@@ -62,7 +68,9 @@ class MainWindow(QMainWindow):
 
         for name, page in (
             ("Chat", self.chat),
+            ("Study", self.study),
             ("Dashboard", self.dashboard),
+            ("Check-up", self.checkup),
             ("Servers", self.servers_page),
             ("History", self.history),
             ("Settings", self.settings_page),
@@ -126,6 +134,9 @@ class MainWindow(QMainWindow):
         self.dashboard.set_interval(settings.dashboard_refresh_seconds)
         self._start_backend()
 
+    def show_page(self, page: QWidget) -> None:
+        self.navigation.setCurrentRow(self._pages.indexOf(page))
+
     def _connect_signals(self) -> None:
         backend = self.backend
         backend.ready.connect(self._on_ready)
@@ -144,6 +155,8 @@ class MainWindow(QMainWindow):
         backend.servers_changed.connect(self.servers_page.set_live)
         backend.history_changed.connect(self.history.set_records)
         backend.dashboard_updated.connect(self.dashboard.update_readings)
+        backend.checkup_ready.connect(self.checkup.show_report)
+        backend.checkup_failed.connect(self.checkup.show_failure)
         backend.notice.connect(self._show_notice)
 
         # Saved before it is answered, so that a crash cannot lose the question.
@@ -158,6 +171,23 @@ class MainWindow(QMainWindow):
         )
         self.chats.delete_requested.connect(self._ask_to_delete)
         self.dashboard.refresh_requested.connect(backend.refresh_dashboard)
+        self.checkup.requested.connect(backend.check_pc)
+        study = backend.study
+        study.listed.connect(self.study.set_guides)
+        study.opened.connect(self.study.open_guide)
+        study.changed.connect(self.study.update_guide)
+        study.progress.connect(self.study.show_progress)
+        study.working.connect(self.study.set_working)
+        study.working.connect(self.chat.set_model_shared)
+        study.failed.connect(self.study.show_failure)
+        self.study.create_requested.connect(study.create)
+        self.study.add_requested.connect(study.add_files)
+        self.study.go_on_requested.connect(study.go_on)
+        self.study.stop_requested.connect(study.stop)
+        self.study.quiz_requested.connect(study.new_quiz)
+        self.study.open_requested.connect(study.open)
+        self.study.rename_requested.connect(study.rename)
+        self.study.delete_requested.connect(study.delete)
         self.servers_page.reconnect_requested.connect(backend.reconnect)
         self.servers_page.configuration_changed.connect(self._save_servers)
         self.settings_page.saved.connect(self._save_settings)
@@ -262,7 +292,7 @@ class MainWindow(QMainWindow):
         self._show_chats()
 
     def _reopen_chat(self, chat_id: str) -> None:
-        self.navigation.setCurrentRow(0)
+        self.show_page(self.chat)
 
         if self._open_chat and self._open_chat.id == chat_id:
             return

@@ -52,7 +52,7 @@ def window(application, tmp_path, monkeypatch):
     # Nothing listens on port 9, so the model is reliably unavailable.
     settings = Settings(ollama_url="http://127.0.0.1:9")
     window = window_module.MainWindow(
-        settings, load_servers()[:1], ChatStore(tmp_path / "chats")
+        settings, load_servers()[:1], ChatStore(tmp_path / "chats"), tmp_path / "study"
     )
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     window.show()
@@ -132,7 +132,7 @@ def test_previous_chats_can_be_opened_and_continued(application, offline):
     ask(window, "How full is my disk?", "81%")
     assert titles(window) == ["How full is my disk?", "How hot is it?"]
 
-    window.navigation.setCurrentRow(1)
+    window.show_page(window.dashboard)
     click(application, window, "How hot is it?")
     assert window.navigation.currentRow() == 0
     assert [e["text"] for e in window.chat.entries()] == ["How hot is it?", "40 degrees"]
@@ -148,7 +148,8 @@ def test_previous_chats_can_be_opened_and_continued(application, offline):
 def test_chats_are_listed_after_a_restart(application, offline, tmp_path):
     ask(offline, "How hot is it?", "40 degrees")
     again = window_module.MainWindow(
-        Settings(ollama_url="http://127.0.0.1:9"), [], ChatStore(tmp_path / "chats")
+        Settings(ollama_url="http://127.0.0.1:9"), [], ChatStore(tmp_path / "chats"),
+        tmp_path / "study",
     )
     again.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     again.show()
@@ -186,10 +187,27 @@ def test_deleting_a_chat_is_confirmed(application, offline, button, left):
 
 
 def test_dashboard_shows_real_readings(application, window):
-    window.navigation.setCurrentRow(1)
+    window.show_page(window.dashboard)
 
     assert wait_for(application, lambda: window.dashboard._disks)
     assert window.dashboard._memory._value.text().endswith("%")
+
+
+def test_checkup_runs_and_can_be_repeated(application, window):
+    page = window.checkup
+
+    for _ in range(2):
+        page._report = None
+        page.run_button.click()
+        assert not page.run_button.isEnabled()
+        assert wait_for(application, lambda: page._report is not None, 40)
+
+        # Only the system server runs in this test, so the internet is not checked.
+        assert page._cards.count() == len(page._report.findings) >= 5
+        assert "1 not checked" in page._status.text()
+
+    page._copy_button.click()
+    assert "Memory (" in QApplication.clipboard().text()
 
 
 def test_a_conversation_is_drawn(application, window):

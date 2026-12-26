@@ -24,6 +24,11 @@ _STYLE = """
 #tagline {{ color: {muted}; padding: 0 16px 14px 16px; }}
 #muted {{ color: {muted}; }}
 #section {{ color: {muted}; font-size: 9pt; padding: 16px 16px 6px 16px; }}
+#subject {{ font-weight: 600; }}
+#level {{ font-weight: 600; color: {muted}; }}
+#level[level="problem"] {{ color: {high}; }}
+#level[level="warning"] {{ color: {raised}; }}
+#level[level="good"] {{ color: {accent}; }}
 #error-text {{ color: {high}; }}
 #figure {{ font-size: 24pt; font-weight: 600; }}
 #sidebar {{ background: {surface}; border-right: 1px solid {border}; }}
@@ -49,6 +54,24 @@ QPushButton:hover, QPushButton:focus {{ border-color: {accent}; }}
 QPushButton:disabled {{ color: {disabled}; }}
 #primary {{ background: {accent}; color: {accent_text}; border-color: {accent}; }}
 #primary:disabled {{ background: {track}; color: {disabled}; border-color: {track}; }}
+#question {{ font-size: 13pt; font-weight: 600; }}
+#drop {{ background: {surface}; border: 2px dashed {border}; border-radius: 10px; }}
+#guides::item {{ padding: 9px 12px; border-radius: 6px; }}
+#guides::item:hover, #guides::item:selected {{ background: {tint}; color: {text}; }}
+#option {{ text-align: left; }}
+#option[result="right"] {{ border: 2px solid {accent}; background: {tint}; }}
+#option[result="wrong"] {{ border: 2px solid {high}; }}
+#option:disabled QLabel {{ color: {text}; }}
+QTabWidget::pane {{ border: none; }}
+QTabBar::tab {{
+    background: transparent; color: {muted}; border: none; padding: 8px 16px;
+    border-bottom: 2px solid transparent;
+}}
+QTabBar::tab:selected {{ color: {text}; border-bottom-color: {accent}; }}
+QTabBar::tab:hover {{ color: {text}; }}
+QTextBrowser {{
+    background: {surface}; border: 1px solid {border}; border-radius: 6px;
+}}
 #example {{ padding: 6px 10px; font-size: 9pt; }}
 QPlainTextEdit, QLineEdit, QListWidget, QTreeWidget, QTableWidget {{
     background: {surface}; border: 1px solid {border}; border-radius: 6px;

@@ -10,15 +10,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
 from app.ai.agent import AgentEvent
 from app.ai.llm_client import LLMError
 from app.core.application import AtlasApplication
-from app.core.config import ServerConfig, Settings
+from app.core.checkup import run_checkup
+from app.core.config import STUDY_DIR, ServerConfig, Settings
 from app.core.mcp_manager import ToolExecutionError
 from app.core.tool_registry import ToolInfo
+from app.gui.study_backend import StudyBackend
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +70,11 @@ class Backend(QObject):
     servers_changed = Signal(list)
     history_changed = Signal(list)
     dashboard_updated = Signal(dict)
+    checkup_ready = Signal(object)    # Report
+    checkup_failed = Signal(str)
     notice = Signal(str)
 
-    def __init__(self) -> None:
+    def __init__(self, study_folder: Path = STUDY_DIR) -> None:
         super().__init__()
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run_loop, name="atlas", daemon=True)
@@ -79,6 +84,10 @@ class Backend(QObject):
         self._messages: list[dict] = []
         self._lifecycle = asyncio.Lock()
         self._reading_dashboard = False
+        # Set while no question is being answered: the chat goes before the study page.
+        self._chat_idle = asyncio.Event()
+        self._chat_idle.set()
+        self.study = StudyBackend(study_folder, self._submit, self._chat_idle.wait)
 
     # ------------------------------------------------------------------
     # Called from the interface thread
@@ -106,6 +115,9 @@ class Backend(QObject):
 
     def refresh_dashboard(self) -> None:
         self._submit(self._read_dashboard())
+
+    def check_pc(self) -> None:
+        self._submit(self._check_pc())
 
     def check_model(self) -> None:
         self._submit(self._check_model())
@@ -146,10 +158,11 @@ class Backend(QObject):
     async def _start(self, settings: Settings, servers: list[ServerConfig]) -> None:
         async with self._lifecycle:
             await self._stop()
-            atlas = AtlasApplication(settings, servers)
+            atlas = AtlasApplication(settings, servers, self.study.inbox)
             errors = await atlas.start()
             atlas.agent.restore(self._messages)
             self._atlas = atlas
+            self.study.attach(atlas)
 
         self._publish()
         self.ready.emit(errors)
@@ -161,6 +174,7 @@ class Backend(QObject):
 
     async def _stop(self) -> None:
         self._cancel_question()
+        await self.study.detach()
 
         if self._question:
             await asyncio.wait([self._question], timeout=5)
@@ -194,6 +208,7 @@ class Backend(QObject):
             return
 
         self._question = asyncio.current_task()
+        self._chat_idle.clear()
 
         try:
             answer = await atlas.ask(question, self._forward, self._request_approval)
@@ -207,6 +222,7 @@ class Backend(QObject):
             report, text = self.answer_failed, f"Something went wrong: {error}"
 
         self._question = None
+        self._chat_idle.set()
         self._messages = atlas.agent.messages
         self.conversation_changed.emit(self._messages)
         report.emit(text)
@@ -264,6 +280,24 @@ class Backend(QObject):
             self.dashboard_updated.emit(dict(zip(DASHBOARD_TOOLS, values)))
         finally:
             self._reading_dashboard = False
+
+    async def _check_pc(self) -> None:
+        atlas = self._atlas
+
+        if atlas is None:
+            self.checkup_failed.emit("ATLAS is still starting. Try again in a moment.")
+            return
+
+        async def run_tool(name: str, arguments: dict):
+            return (await atlas.manager.execute_tool(name, arguments)).data
+
+        try:
+            self.checkup_ready.emit(await run_checkup(run_tool))
+        except Exception as error:
+            logger.exception("The check-up failed")
+            self.checkup_failed.emit(f"The check-up failed: {error}")
+
+        self._publish()
 
     def _publish(self) -> None:
         if self._atlas:

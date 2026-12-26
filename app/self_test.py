@@ -3,7 +3,8 @@
     python -m app.self_test FOLDER [QUESTION]
 
 It opens the window without showing it, runs a tool on every server, reads the
-dashboard, and asks the question if there is one. The result goes to report.json
+dashboard, runs the PC check-up, reads a study file, and asks the question if there is
+one. The result goes to report.json
 and window.png in the folder. The installer uses it to check what it installed.
 """
 
@@ -21,6 +22,7 @@ from app.core.chat_store import ChatStore
 from app.core.config import PROJECT_ROOT, Settings, load_servers
 from app.core.logging_setup import setup_logging
 from app.gui.main_window import MainWindow, create_application
+from app.study.material import MaterialError, read_parts
 
 # One quick tool per server, with arguments that work on any computer.
 CHECKS = {
@@ -35,12 +37,14 @@ CHECKS = {
 def self_test(folder: Path, question: str | None = None) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "note.txt").write_text(
-        "The self test of ATLAS reads this sentence from a small document.",
+        "The self test of ATLAS reads this sentence from a small document. " * 5,
         encoding="utf-8",
     )
     application = create_application()
     settings = Settings(workspace=str(folder), allowed_roots=[str(folder)])
-    window = MainWindow(settings, load_servers(), ChatStore(folder / "chats"))
+    window = MainWindow(
+        settings, load_servers(), ChatStore(folder / "chats"), folder / "study"
+    )
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     window.show()
 
@@ -69,22 +73,43 @@ def self_test(folder: Path, question: str | None = None) -> dict:
 
         return results
 
+    async def read_study_file() -> str:
+        async def run_tool(name: str, arguments: dict):
+            manager = window.backend._atlas.manager
+
+            return (await manager.execute_tool(name, arguments)).data
+
+        try:
+            inbox = window.backend.study.inbox
+            parts = await read_parts(folder / "note.txt", inbox, run_tool, 12_000)
+
+            return "ok" if parts else "no text"
+        except MaterialError as error:
+            return str(error)
+
+    def run(work):
+        future = asyncio.run_coroutine_threadsafe(work, window.backend._loop)
+        wait(future.done, 60)
+
+        return future.result(timeout=1)
+
     label = window._model_label
     started = wait(lambda: label.text().startswith(("Model:", "No model")), 60)
     report = {
         "program": str(PROJECT_ROOT), "started": started, "model": label.text(),
-        "tools": {}, "dashboard": False,
+        "tools": {}, "dashboard": False, "checkup": False, "study": "",
     }
 
     if started:
-        future = asyncio.run_coroutine_threadsafe(run_checks(), window.backend._loop)
-        wait(future.done, 60)
-        report["tools"] = future.result(timeout=1)
-        window.navigation.setCurrentRow(1)
+        report["tools"] = run(run_checks())
+        report["study"] = run(read_study_file())
+        window.show_page(window.dashboard)
         report["dashboard"] = wait(lambda: bool(window.dashboard._disks), 30)
+        window.checkup.run_button.click()
+        report["checkup"] = wait(lambda: window.checkup._report is not None, 60)
 
     if question and window.chat._available:
-        window.navigation.setCurrentRow(0)
+        window.show_page(window.chat)
         answers: list[str] = []
         window.backend.answer_ready.connect(answers.append)
         window.backend.answer_failed.connect(answers.append)
@@ -98,6 +123,8 @@ def self_test(folder: Path, question: str | None = None) -> dict:
     report["passed"] = (
         started
         and report["dashboard"]
+        and report["checkup"]
+        and report["study"] == "ok"
         and all(result == "ok" for result in report["tools"].values())
     )
     (folder / "report.json").write_text(

@@ -27,7 +27,7 @@ INSTALLED = (PROJECT_ROOT / "installed.txt").is_file()
 
 
 def _data_folder() -> Path:
-    """Where ATLAS keeps its configuration, chats and logs."""
+    """Where ATLAS keeps its configuration, chats, study guides and logs."""
     if override := os.environ.get("ATLAS_DATA_DIR"):
         return Path(override).resolve()
 
@@ -43,6 +43,7 @@ DATA_DIR = _data_folder()
 CONFIG_DIR = DATA_DIR / "config"
 LOG_DIR = DATA_DIR / "logs"
 CHATS_DIR = DATA_DIR / "chats"
+STUDY_DIR = DATA_DIR / "study"
 SERVERS_FILE = CONFIG_DIR / "servers.json"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 SHIPPED_SERVERS_FILE = PROJECT_ROOT / "config" / "servers.json"
@@ -145,12 +146,15 @@ class Settings:
             if not passed:
                 raise ConfigError(message)
 
-    def server_environment(self) -> dict[str, str]:
+    def server_environment(self, extra_folder: Path | None = None) -> dict[str, str]:
         """Environment variables handed to every local MCP server."""
         roots = list(self.allowed_roots)
 
         if self.workspace not in roots:
             roots.append(self.workspace)
+
+        if extra_folder:
+            roots.append(str(extra_folder))
 
         return {
             ENV_ALLOWED_ROOTS: os.pathsep.join(roots),

@@ -5,10 +5,9 @@ runs on your own computer. Ask a question in plain language. ATLAS chooses the
 right tools, runs them, and explains the real results.
 
 It uses a local language model through [Ollama](https://ollama.com), and gets its
-abilities from MCP (Model Context Protocol) servers. Your questions, files and results,
-and your saved chats, stay on your computer, unless you add a remote server yourself.
-The network tools do contact outside addresses when you ask for a connection check, a
-ping or a name lookup.
+abilities from MCP (Model Context Protocol) servers. Your questions, files, saved chats
+and study guides stay on your computer, unless you add a remote server yourself. The
+PC check-up and the network tools do contact outside addresses to test your connection.
 
 ![The ATLAS chat page](docs/images/chat.png)
 
@@ -82,6 +81,11 @@ can also give a full path. The complete list of tools is in
   early, and **New chat** starts a separate conversation.
 - **Previous chats**, in the sidebar: every chat, the latest first. Click one to read it
   or go on with it. To delete one, right-click it and choose **Delete**.
+- **Study**: turns your study material into a summary, notes and a quiz.
+  [More below](#study-with-your-own-material).
+- **Check-up**: one button checks the processor, memory, disks, graphics card and
+  internet connection, and tells you what is wrong and what to do about it. It takes a
+  few seconds and does not use the language model.
 - **Dashboard**: live CPU, memory, GPU and disk use.
 - **Servers**: see each server's status and tools. Turn servers on or off,
   reconnect them, or add your own.
@@ -89,6 +93,31 @@ can also give a full path. The complete list of tools is in
 - **Settings**: the model, the current project, file access and permissions.
 
 ![The ATLAS dashboard](docs/images/dashboard.png)
+
+## Study with your own material
+
+1. Open **Study** and drop your files on the page, or press **Choose files**. PDF, Word
+   (`.docx`), PowerPoint (`.pptx`), Markdown and text files work. Files you add together
+   become one study guide.
+2. ATLAS works through the material part by part. You can read the notes and start the
+   quiz while the rest is being written.
+3. Open the **Summary**, **Notes** and **Quiz** tabs. The quiz explains each answer
+   straight away and lists what to look at again at the end. **New questions** writes a
+   different quiz.
+4. **Save as** puts everything in a PDF or Markdown file, with the quiz answers at the
+   end, so that you can print it.
+
+![Notes on the Study page](docs/images/study.png)
+
+**It takes time.** Expect a few minutes for every 5 to 10 pages with a 9B model on a
+4 GB graphics card. You can keep using ATLAS meanwhile. A question in the chat waits for
+the step that is running and then goes first. **Stop** keeps what is finished, and
+**Continue** does the rest, also after a restart.
+
+**Check what matters.** Notes and quiz answers come from a small model and can be
+wrong. Each one names the file and pages it came from.
+
+ATLAS cannot read scans, photos or handwriting. Your own files are never changed.
 
 ## Safety
 
@@ -142,6 +171,7 @@ The list of servers is in `config/servers.json`. See
 | The first answer is slow | The model is loading. It then stays loaded for 15 minutes |
 | Every answer is slow | Choose a smaller model that fits in your GPU's memory |
 | "Access to ... is not allowed" | Add the folder under **Folders ATLAS may read** |
+| "There is hardly any text in this file" | The file is a scan. Use a version with real text, or run it through a text recognition (OCR) program first |
 | A server shows "failed" | Select it and press **Reconnect**, then look in `logs/servers.log` |
 | GPU shows "n/a" | GPU readings need an NVIDIA card and its driver |
 
@@ -154,7 +184,7 @@ is in `%LOCALAPPDATA%\ATLAS`.
 .venv\Scripts\python.exe -m pytest
 ```
 
-This takes about a minute and does not need Ollama. A second check asks the real
+This takes a few minutes and does not need Ollama. A second check asks the real
 model the acceptance questions, and takes about five minutes:
 
 ```powershell

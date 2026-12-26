@@ -11,6 +11,7 @@ new server can be added without changing the rest.
              ATLAS application (app/core/application.py)
                  |                          |
           AI engine (app/ai)        MCP Manager (app/core/mcp_manager.py)
+          Study (app/study)                 |
                  |                          |
           Ollama and its model       MCP servers (app/servers), one process each
                                     system  network  coding  files  documents
@@ -40,13 +41,18 @@ new server can be added without changing the rest.
 | `app/core/permissions.py` | Which tools need your approval |
 | `app/core/config.py` | Reads, checks and writes the configuration files |
 | `app/core/chat_store.py` | Saves chats, lists them and reads them again |
+| `app/core/checkup.py` | The PC check-up: its limits and its advice |
 | `app/core/logging_setup.py` | Log files |
 | `app/ai/llm_client.py` | Talks to Ollama |
 | `app/ai/tool_selector.py` | Shortens the tool list for each question |
 | `app/ai/agent.py` | The conversation, and the loop described above |
+| `app/study/material.py` | Reads study files and cuts them into parts |
+| `app/study/teacher.py` | Writes the notes, the summary and the quiz |
+| `app/study/guide.py` | A study guide, how it is saved, and its text version |
 | `app/servers/common.py` | File access rules and running programs, shared by the servers |
 | `app/servers/*/server.py` | The five MCP servers |
 | `app/gui/backend.py` | Runs ATLAS on a second thread so that the window never freezes |
+| `app/gui/study_backend.py` | Runs the study work on that second thread |
 | `app/gui/*.py` | One file per page, plus the chat list, the window and its colours |
 | `installer/` | Installs the [standalone app](standalone-app.md) and draws its logo |
 | `app/self_test.py` | Checks a copy of ATLAS from end to end |
@@ -64,6 +70,34 @@ Without that mark, a model asked "and now?" repeats the old reading instead of u
 tool again.
 
 Chats in the terminal are not saved.
+
+## How the PC check-up works
+
+The check-up runs six tools of the system and network servers and compares the results
+with fixed limits, for example 90% for memory. It does not use the language model, so it
+takes seconds and gives the same answer for the same readings. The limits are at the top
+of `app/core/checkup.py`. A tool that fails gives "could not be checked" for that subject
+only.
+
+## How a study guide is made
+
+A small model reads only a few pages at a time and writes slowly, so the work is cut up:
+
+1. **Read.** Each file is copied to the `study/inbox` folder, which the servers may read,
+   the documents server extracts the text, and the copy is deleted. This way the servers
+   get the file you chose, and not the folder it is in.
+2. **Split.** The text is cut between pages or paragraphs into parts of up to 12,000
+   characters. Each part remembers its file and pages.
+3. **Notes and questions.** For each part the model writes notes, and then some of the 8
+   quiz questions. Ollama is given a JSON schema, so the reply always has the right
+   form. A reply that cannot be used is asked for once more, and a part that fails twice
+   is reported and skipped. ATLAS mixes the quiz answers itself, because a model tends to
+   put the right one in the same place.
+4. **Summary.** The summaries of the parts are combined into one.
+
+The guide is one JSON file in the `study` folder and is saved after every step. That is
+what makes **Stop** and **Continue** possible. Before each step the work waits until no
+chat question is being answered.
 
 ## How failures are handled
 

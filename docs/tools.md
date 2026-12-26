@@ -63,12 +63,12 @@ Finding, listing and reading local files.
 
 ## Documents
 
-Reading and summarising PDF, Word and text documents.
+Reading and summarising PDF, Word, PowerPoint and text documents.
 
 | Tool | What it does | Options |
 |---|---|---|
 | `read_pdf` | Extracts the text of a PDF. Give first_page and last_page to read part of a long one. | `path` (required), `first_page`, `last_page` |
-| `read_document` | Extracts the text of a document: Word (.docx), PDF, Markdown or plain text. Use offset to continue a long document. | `path` (required), `offset` |
+| `read_document` | Extracts the text of a document: Word (.docx), PowerPoint (.pptx), PDF, Markdown or plain text. Use offset to continue a long document. | `path` (required), `offset` |
 | `summarise_document` | Condenses a document of any length for summarising: its headings, key terms, opening and most important sentences in their original order. | `path` (required), `sentences` |
 
 ## Notes

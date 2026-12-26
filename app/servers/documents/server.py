@@ -2,7 +2,10 @@
 
 import re
 from collections import Counter
-from pathlib import Path
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -73,8 +76,8 @@ def read_pdf(path: str, first_page: int = 1, last_page: int = 0) -> dict:
 
 @mcp.tool(
     description=(
-        "Extracts the text of a document: Word (.docx), PDF, Markdown or plain "
-        "text. Use offset to continue a long document."
+        "Extracts the text of a document: Word (.docx), PowerPoint (.pptx), PDF, "
+        "Markdown or plain text. Use offset to continue a long document."
     ),
     annotations=READ_ONLY,
 )
@@ -104,7 +107,7 @@ def read_document(path: str, offset: int = 0) -> dict:
 def summarise_document(path: str, sentences: int = 15) -> dict:
 
     file = _document(path)
-    text = _extract(file)
+    text = re.sub(r"^\[Slide \d+\]$", "", _extract(file), flags=re.MULTILINE)
 
     if not text.strip():
         raise ToolError(_NO_TEXT)
@@ -139,6 +142,13 @@ def _document(path: str) -> Path:
 
 
 def _extract(file: Path) -> str:
+    return _extract_version(file, file.stat().st_mtime_ns)
+
+
+# A long document is asked for in many pieces. Remember the last ones, so that they are
+# not opened again for every piece.
+@lru_cache(maxsize=4)
+def _extract_version(file: Path, modified: int) -> str:
     kind = file.suffix.lower()
 
     if kind == ".pdf":
@@ -148,15 +158,20 @@ def _extract(file: Path) -> str:
     if kind == ".docx":
         return _word_text(file)
 
+    if kind == ".pptx":
+        return _slides_text(file)
+
     if kind in TEXT_TYPES:
         return read_text(file)
 
-    if kind == ".doc":
-        raise ToolError("Old .doc files are not supported. Save it as .docx first.")
+    if kind in (".doc", ".ppt"):
+        raise ToolError(
+            f"Old {kind} files are not supported. Save it as {kind}x first."
+        )
 
     raise ToolError(
         f"Unsupported document type '{kind or file.name}'. "
-        "Supported: PDF, DOCX, " + ", ".join(sorted(TEXT_TYPES)) + "."
+        "Supported: PDF, DOCX, PPTX, " + ", ".join(sorted(TEXT_TYPES)) + "."
     )
 
 
@@ -207,6 +222,91 @@ def _word_text(file: Path) -> str:
             parts.append(block.text)
 
     return "\n".join(parts)
+
+
+# Names inside a PowerPoint file, which is a ZIP archive of XML files.
+_DRAWING = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_SLIDES = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_RELATION = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+MAX_SLIDE_BYTES = 20_000_000
+
+
+def _slides_text(file: Path) -> str:
+    """The text of every slide in order, with the speaker's notes."""
+    try:
+        with ZipFile(file) as archive:
+            links = _slide_links(archive, "ppt/presentation.xml")
+            order = _slide_xml(archive, "ppt/presentation.xml").iter(f"{_SLIDES}sldId")
+            slides = []
+
+            for number, item in enumerate(order, start=1):
+                name = links[item.get(f"{_RELATION}id")]
+                text = _slide_text(archive, name)
+                notes = [
+                    _slide_text(archive, target)
+                    for target in _slide_links(archive, name).values()
+                    if target.startswith("ppt/notesSlides/")
+                ]
+
+                if any(notes):
+                    text += "\n\nSpeaker notes:\n" + "\n".join(notes)
+
+                slides.append(f"[Slide {number}]\n{text}")
+
+            return "\n\n".join(slides)
+
+    except (BadZipFile, ElementTree.ParseError, KeyError, OSError) as error:
+        raise ToolError(f"Could not open {file.name}: {error}") from error
+
+
+def _slide_xml(archive: ZipFile, name: str) -> ElementTree.Element:
+    # A small archive can unpack to something enormous.
+    if archive.getinfo(name).file_size > MAX_SLIDE_BYTES:
+        raise ToolError(f"{name} in this presentation is too large.")
+
+    return ElementTree.fromstring(archive.read(name))
+
+
+def _slide_links(archive: ZipFile, name: str) -> dict[str, str]:
+    """The files that a file in the archive refers to, by the id it uses for them."""
+    path = PurePosixPath(name)
+    links = {}
+
+    try:
+        relations = _slide_xml(archive, f"{path.parent}/_rels/{path.name}.rels")
+    except KeyError:
+        return links
+
+    for relation in relations:
+        target = relation.get("Target", "")
+
+        if relation.get("TargetMode") != "External":
+            parts = [] if target.startswith("/") else list(path.parent.parts)
+
+            for part in target.strip("/").split("/"):
+                if part == "..":
+                    parts = parts[:-1]
+                else:
+                    parts.append(part)
+
+            links[relation.get("Id")] = "/".join(parts)
+
+    return links
+
+
+def _slide_text(archive: ZipFile, name: str) -> str:
+    lines = []
+
+    for paragraph in _slide_xml(archive, name).iter(f"{_DRAWING}p"):
+        # Only runs of text: a field holds the slide number or the date.
+        text = "".join(
+            run.findtext(f"{_DRAWING}t") or "" for run in paragraph.iter(f"{_DRAWING}r")
+        )
+
+        if text.strip():
+            lines.append(text.strip())
+
+    return "\n".join(lines)
 
 
 def _headings(file: Path, text: str) -> list[str]:

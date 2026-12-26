@@ -76,6 +76,7 @@ class ChatPage(QWidget):
         super().__init__()
         self._busy = False
         self._available = False
+        self._model_shared = False
         self._status_when_idle = ""
         self._reply: Message | None = None
         self._reply_text = ""
@@ -208,6 +209,10 @@ class ChatPage(QWidget):
 
         self._input.setFocus()
 
+    def set_model_shared(self, shared: bool) -> None:
+        """Say whether the study page is using the model too."""
+        self._model_shared = shared
+
     def show_event(self, event: AgentEvent) -> None:
         if not self._busy:
             return
@@ -275,7 +280,10 @@ class ChatPage(QWidget):
         self._reply = None
         self._reply_text = ""
         self._busy = True
-        self._status.setText("Thinking... a local model can take a minute.")
+        self._status.setText(
+            "Waiting for the study page to finish a step. This can take a few minutes."
+            if self._model_shared else "Thinking... a local model can take a minute."
+        )
         self._update_controls()
         self.busy_changed.emit(True)
         self.question_asked.emit(text)

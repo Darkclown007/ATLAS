@@ -101,20 +101,49 @@ class OllamaClient:
         on_text: Callable[[str], Awaitable[None]] | None = None,
     ) -> LLMReply:
         """Send a conversation and stream the reply."""
+        return await self._send(
+            {
+                "messages": messages,
+                "tools": tools or [],
+                "think": self._settings.thinking,
+            },
+            {"temperature": self._settings.temperature},
+            on_text,
+        )
+
+    async def write_json(
+        self, messages: list[dict], schema: dict, max_tokens: int, temperature: float
+    ) -> dict | None:
+        """Get a reply in the form of a JSON schema, or None if it is not complete."""
+        reply = await self._send(
+            {"messages": messages, "format": schema, "think": False},
+            {"temperature": temperature, "num_predict": max_tokens},
+        )
+
+        try:
+            data = json.loads(reply.text)
+        except json.JSONDecodeError:
+            return None
+
+        return data if isinstance(data, dict) else None
+
+    async def _send(
+        self,
+        request: dict,
+        options: dict,
+        on_text: Callable[[str], Awaitable[None]] | None = None,
+    ) -> LLMReply:
         if not self._model:
             await self.prepare()
 
+        # Always the same context size: another one would make Ollama load the model
+        # again.
         body = {
             "model": self._model,
-            "messages": messages,
-            "tools": tools or [],
             "stream": True,
-            "think": self._settings.thinking,
             "keep_alive": "15m",
-            "options": {
-                "num_ctx": self._settings.context_tokens,
-                "temperature": self._settings.temperature,
-            },
+            **request,
+            "options": {"num_ctx": self._settings.context_tokens, **options},
         }
         reply = LLMReply()
         thinking = ""

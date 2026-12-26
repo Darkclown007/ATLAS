@@ -51,12 +51,14 @@ window shows the new logo only after you reopen it.
 | The app | `%LOCALAPPDATA%\Programs\ATLAS` |
 | Settings and server list | `%LOCALAPPDATA%\ATLAS\config` |
 | Saved chats | `%LOCALAPPDATA%\ATLAS\chats` |
+| Study guides | `%LOCALAPPDATA%\ATLAS\study` |
 | Logs | `%LOCALAPPDATA%\ATLAS\logs` |
 
-A saved chat is an ordinary file that is not encrypted. It holds the questions, the
-answers and what the tools returned, which can include text from your own files.
+Saved chats and study guides are ordinary files that are not encrypted. A chat holds the
+questions, the answers and what the tools returned, which can include text from your own
+files. A study guide holds the text of the material as well as the notes and the quiz.
 
-The installed app keeps its own settings and chats, separate from the copy in PyCharm.
+The installed app keeps its own settings, chats and study guides, separate from the copy in PyCharm.
 The first installation copies the PyCharm settings, so both start with the same current
 project. Choose another under **Current project** in Settings.
 
@@ -70,7 +72,7 @@ it uses the app's own Python environment.
 ```
 
 This removes the app and its Start menu entry. Delete `%LOCALAPPDATA%\ATLAS` as well if
-you no longer want the settings, chats and logs.
+you no longer want the settings, chats, study guides and logs.
 
 ## Why there is no ATLAS.exe
 
